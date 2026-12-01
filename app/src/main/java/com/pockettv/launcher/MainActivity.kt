@@ -149,6 +149,14 @@ class MainActivity : AppCompatActivity() {
         binding.navAllApps.setOnClickListener { selectTab(Tab.ALL_APPS) }
         binding.navRemote.setOnClickListener { showRemoteDialog() }
         binding.remoteUrlPill.setOnClickListener { showRemoteDialog() }
+        binding.navAccessibility.setOnClickListener {
+            Toast.makeText(
+                this,
+                "Activa 'PocketTV Control Remoto' para mover botones y puntero dentro de las apps",
+                Toast.LENGTH_LONG
+            ).show()
+            runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        }
         binding.navSettings.setOnClickListener {
             runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
         }
@@ -179,12 +187,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshNetworkAndStatus() {
+        val a11yOn = RemoteAccessibilityService.isEnabled
+        binding.navAccessibility.text = if (a11yOn) "Accesib.: ACTIVA" else "Accesib.: Activar"
+        binding.navAccessibility.setTextColor(
+            ContextCompat.getColor(
+                this,
+                if (a11yOn) R.color.tv_status_online else R.color.tv_status_warn
+            )
+        )
+
         val ip = NetworkUtils.getLocalIpv4Address()
         if (ip != null) {
             val url = "http://$ip:${RemoteCommandBus.serverPort}"
             binding.tvRemoteUrl.text = url
             binding.ivWifiStatus.setColorFilter(ContextCompat.getColor(this, R.color.tv_status_online))
-            binding.tvSidebarStatus.text = if (RemoteAccessibilityService.isEnabled) {
+            binding.tvSidebarStatus.text = if (a11yOn) {
                 "Activo · Control total"
             } else {
                 "Activo en red Wi-Fi"

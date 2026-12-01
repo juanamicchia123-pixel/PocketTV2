@@ -10,6 +10,9 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioManager
 import android.net.Uri
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
@@ -30,6 +33,7 @@ class RemoteServerService : Service() {
         private const val TAG = "RemoteServerService"
         private const val CHANNEL_ID = "pockettv_remote_channel"
         private const val NOTIFICATION_ID = 1001
+        private const val CACHE_TTL_MS = 12_000L
         const val DEFAULT_PORT = 8080
 
         fun start(context: Context) {
@@ -43,10 +47,23 @@ class RemoteServerService : Service() {
     }
 
     private var httpServer: RemoteHttpServer? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+    private var nsdManager: NsdManager? = null
+    private var nsdListener: NsdManager.RegistrationListener? = null
+
+    @Volatile
+    private var cachedStreamingJson: JSONArray? = null
+
+    @Volatile
+    private var cachedAllAppsJson: JSONArray? = null
+
+    @Volatile
+    private var lastCacheTimeMs: Long = 0L
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+        acquireWifiLock()
         startServer()
     }
 
@@ -66,6 +83,8 @@ class RemoteServerService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        unregisterNsd()
+        releaseWifiLock()
         httpServer?.stop()
         httpServer = null
         super.onDestroy()
@@ -79,29 +98,84 @@ class RemoteServerService : Service() {
                 preferredPort = DEFAULT_PORT,
                 statusProvider = ::buildStatusJson,
                 onKeyCommand = ::handleKeyCommand,
+                onCursorCommand = ::handleCursorCommand,
                 onLaunchPackage = ::handleLaunchPackage,
                 onCastUrl = ::handleCastUrl
             )
             val port = server.start()
             RemoteCommandBus.serverPort = port
             httpServer = server
+            registerNsd(port)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start RemoteHttpServer", e)
         }
     }
 
-    private fun buildStatusJson(): JSONObject {
-        val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val maxVol = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-        val curVol = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-        val volPercent = (curVol * 100) / maxVol
-        val isMuted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            audio.isStreamMute(AudioManager.STREAM_MUSIC)
-        } else {
-            curVol == 0
+    private fun acquireWifiLock() {
+        runCatching {
+            val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return
+            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+            } else {
+                @Suppress("DEPRECATION")
+                WifiManager.WIFI_MODE_FULL_HIGH_PERF
+            }
+            wifiLock = wm.createWifiLock(mode, "PocketTV:RemoteServerLock").apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        }
+    }
+
+    private fun releaseWifiLock() {
+        runCatching {
+            if (wifiLock?.isHeld == true) {
+                wifiLock?.release()
+            }
+            wifiLock = null
+        }
+    }
+
+    private fun registerNsd(port: Int) {
+        runCatching {
+            val manager = getSystemService(Context.NSD_SERVICE) as? NsdManager ?: return
+            val info = NsdServiceInfo().apply {
+                serviceName = "PocketTV"
+                serviceType = "_http._tcp."
+                setPort(port)
+            }
+            val listener = object : NsdManager.RegistrationListener {
+                override fun onServiceRegistered(serviceInfo: NsdServiceInfo?) {
+                    Log.i(TAG, "NSD registered: ${serviceInfo?.serviceName}")
+                }
+                override fun onRegistrationFailed(serviceInfo: NsdServiceInfo?, errorCode: Int) {}
+                override fun onServiceUnregistered(serviceInfo: NsdServiceInfo?) {}
+                override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo?, errorCode: Int) {}
+            }
+            manager.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
+            nsdManager = manager
+            nsdListener = listener
+        }
+    }
+
+    private fun unregisterNsd() {
+        val mgr = nsdManager
+        val lst = nsdListener
+        nsdManager = null
+        nsdListener = null
+        if (mgr != null && lst != null) {
+            runCatching { mgr.unregisterService(lst) }
+        }
+    }
+
+    private fun ensureAppCacheFresh() {
+        val now = SystemClock.elapsedRealtime()
+        if (cachedStreamingJson != null && cachedAllAppsJson != null && (now - lastCacheTimeMs) < CACHE_TTL_MS) {
+            return
         }
 
-        val streamingApps = AppCatalog.loadStreamingCatalog(applicationContext)
+        // Load metadata ONLY (loadIcons = false) so /api/status responds in <10ms on old phones
+        val streamingApps = AppCatalog.loadStreamingCatalog(applicationContext, loadIcons = false)
         val streamingJson = JSONArray()
         for (app in streamingApps) {
             streamingJson.put(
@@ -115,7 +189,7 @@ class RemoteServerService : Service() {
             )
         }
 
-        val allApps = AppCatalog.loadAllInstalledApps(applicationContext)
+        val allApps = AppCatalog.loadAllInstalledApps(applicationContext, loadIcons = false)
         val allJson = JSONArray()
         for (app in allApps) {
             allJson.put(
@@ -125,18 +199,57 @@ class RemoteServerService : Service() {
             )
         }
 
+        cachedStreamingJson = streamingJson
+        cachedAllAppsJson = allJson
+        lastCacheTimeMs = now
+    }
+
+    private fun buildStatusJson(): JSONObject {
+        val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val maxVol = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val curVol = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val volPercent = (curVol * 100) / maxVol
+        val isMuted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            audio.isStreamMute(AudioManager.STREAM_MUSIC)
+        } else {
+            curVol == 0
+        }
+
+        ensureAppCacheFresh()
+
+        val allIps = NetworkUtils.getAllLocalIpv4Addresses()
+        val ipsJson = JSONArray()
+        allIps.forEach { ipsJson.put(it) }
+
         return JSONObject()
             .put("ok", true)
             .put("device", "${Build.MANUFACTURER} ${Build.MODEL}")
-            .put("ip", NetworkUtils.getLocalIpv4Address() ?: "")
+            .put("ip", allIps.firstOrNull() ?: "")
+            .put("ips", ipsJson)
             .put("port", RemoteCommandBus.serverPort)
             .put("volume", volPercent)
             .put("muted", isMuted)
             .put("launcherForeground", RemoteCommandBus.isLauncherForeground)
             .put("accessibilityEnabled", RemoteAccessibilityService.isEnabled)
             .put("overlayEnabled", Settings.canDrawOverlays(applicationContext))
-            .put("streaming", streamingJson)
-            .put("apps", allJson)
+            .put("streaming", cachedStreamingJson ?: JSONArray())
+            .put("apps", cachedAllAppsJson ?: JSONArray())
+    }
+
+    private fun handleCursorCommand(dx: Float, dy: Float, click: Boolean): JSONObject {
+        val a11y = RemoteAccessibilityService.instance
+        if (a11y == null) {
+            return JSONObject()
+                .put("ok", false)
+                .put("message", "Activa Accesibilidad en PocketTV para usar el puntero dentro de apps")
+        }
+
+        val ok = if (click) {
+            a11y.clickAtCursor()
+        } else {
+            a11y.moveCursor(dx, dy)
+        }
+        return JSONObject().put("ok", ok)
     }
 
     private fun handleKeyCommand(key: String): JSONObject {
@@ -222,18 +335,39 @@ class RemoteServerService : Service() {
                     )
                 }
             }
-            "up", "down", "left", "right", "ok" -> {
+            "up", "down", "left", "right" -> {
                 if (RemoteCommandBus.isLauncherForeground) {
                     RemoteCommandBus.emit(RemoteCommand.Key(normalized))
                     JSONObject().put("ok", true).put("action", normalized)
                 } else {
                     val a11y = RemoteAccessibilityService.instance
-                    val ok = a11y?.performSwipe(normalized) ?: false
+                    val ok = a11y?.navigateButton(normalized) ?: false
                     JSONObject().put("ok", ok).put(
                         "message",
-                        if (ok) "Gesto $normalized" else "Activa Accesibilidad en PocketTV para navegar dentro de otras apps"
+                        if (ok) "" else "Activa Accesibilidad en PocketTV para mover botones dentro de apps"
                     )
                 }
+            }
+            "ok" -> {
+                if (RemoteCommandBus.isLauncherForeground) {
+                    RemoteCommandBus.emit(RemoteCommand.Key("ok"))
+                    JSONObject().put("ok", true).put("action", "ok")
+                } else {
+                    val a11y = RemoteAccessibilityService.instance
+                    val ok = a11y?.clickCurrentTarget() ?: false
+                    JSONObject().put("ok", ok).put(
+                        "message",
+                        if (ok) "" else "Activa Accesibilidad en PocketTV para pulsar botones dentro de apps"
+                    )
+                }
+            }
+            "scroll_up", "scroll_down", "scroll_left", "scroll_right" -> {
+                val a11y = RemoteAccessibilityService.instance
+                val ok = a11y?.performSwipe(normalized) ?: false
+                JSONObject().put("ok", ok).put(
+                    "message",
+                    if (ok) "" else "Activa Accesibilidad en PocketTV para desplazar dentro de apps"
+                )
             }
             "tab_streaming", "tab_all" -> {
                 RemoteCommandBus.emit(RemoteCommand.Key(normalized))

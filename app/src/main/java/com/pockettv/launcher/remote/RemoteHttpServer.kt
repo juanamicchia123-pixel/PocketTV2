@@ -3,6 +3,7 @@ package com.pockettv.launcher.remote
 import android.content.Context
 import android.util.Log
 import org.json.JSONObject
+import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
@@ -19,6 +20,7 @@ class RemoteHttpServer(
     private val preferredPort: Int = 8080,
     private val statusProvider: () -> JSONObject,
     private val onKeyCommand: (String) -> JSONObject,
+    private val onCursorCommand: (Float, Float, Boolean) -> JSONObject,
     private val onLaunchPackage: (String) -> JSONObject,
     private val onCastUrl: (String) -> JSONObject
 ) {
@@ -55,7 +57,7 @@ class RemoteHttpServer(
             try {
                 socket = ServerSocket().apply {
                     reuseAddress = true
-                    bind(InetSocketAddress("0.0.0.0", port))
+                    bind(InetSocketAddress("0.0.0.0", port), 64)
                 }
                 boundPort = port
                 break
@@ -86,7 +88,7 @@ class RemoteHttpServer(
             start()
         }
 
-        Log.i(TAG, "RemoteHttpServer listening on port $boundPort")
+        Log.i(TAG, "RemoteHttpServer listening on 0.0.0.0:$boundPort")
         return boundPort
     }
 
@@ -100,9 +102,20 @@ class RemoteHttpServer(
     private fun handleClient(socket: Socket) {
         socket.use { client ->
             try {
-                client.soTimeout = 5000
-                val input = client.getInputStream()
+                client.tcpNoDelay = true
+                client.soTimeout = 10_000
+                val input = BufferedInputStream(client.getInputStream())
                 val output = client.getOutputStream()
+
+                // Detect accidental HTTPS (TLS ClientHello starts with 0x16) from mobile browsers
+                input.mark(2)
+                val firstByte = input.read()
+                if (firstByte == -1) return
+                if (firstByte == 0x16) {
+                    Log.w(TAG, "Rejected TLS/HTTPS request on HTTP port $boundPort")
+                    return
+                }
+                input.reset()
 
                 val request = readHttpRequest(input) ?: return
                 val path = request.path.substringBefore("?")
@@ -111,12 +124,27 @@ class RemoteHttpServer(
                     request.method == "OPTIONS" -> {
                         writeResponse(output, 204, "No Content", "text/plain", ByteArray(0))
                     }
-                    request.method == "GET" && (path == "/" || path == "/index.html") -> {
-                        writeResponse(output, 200, "OK", "text/html; charset=utf-8", cachedRemoteHtml)
+                    path == "/favicon.ico" || path.startsWith("/apple-touch-icon") -> {
+                        writeResponse(output, 204, "No Content", "image/x-icon", ByteArray(0))
                     }
-                    request.method == "GET" && path == "/api/status" -> {
+                    (request.method == "GET" || request.method == "HEAD") &&
+                        (path == "/" || path == "/index.html" || path == "/remote") -> {
+                        writeResponse(
+                            output,
+                            200,
+                            "OK",
+                            "text/html; charset=utf-8",
+                            cachedRemoteHtml,
+                            headOnly = request.method == "HEAD"
+                        )
+                    }
+                    (request.method == "GET" || request.method == "HEAD") && path == "/api/ping" -> {
+                        val payload = JSONObject().put("ok", true).put("port", boundPort)
+                        writeJson(output, 200, payload, headOnly = request.method == "HEAD")
+                    }
+                    (request.method == "GET" || request.method == "HEAD") && path == "/api/status" -> {
                         val json = statusProvider()
-                        writeJson(output, 200, json)
+                        writeJson(output, 200, json, headOnly = request.method == "HEAD")
                     }
                     request.method == "POST" && path == "/api/key" -> {
                         val body = parseJsonObject(request.body)
@@ -126,6 +154,13 @@ class RemoteHttpServer(
                         } else {
                             writeJson(output, 200, onKeyCommand(key))
                         }
+                    }
+                    request.method == "POST" && path == "/api/cursor" -> {
+                        val body = parseJsonObject(request.body)
+                        val dx = body.optDouble("dx", 0.0).toFloat()
+                        val dy = body.optDouble("dy", 0.0).toFloat()
+                        val click = body.optBoolean("click", false)
+                        writeJson(output, 200, onCursorCommand(dx, dy, click))
                     }
                     request.method == "POST" && path == "/api/launch" -> {
                         val body = parseJsonObject(request.body)
@@ -149,6 +184,10 @@ class RemoteHttpServer(
                         writeJson(output, 404, JSONObject().put("ok", false).put("error", "Not found"))
                     }
                 }
+
+                // Graceful FIN so mobile browsers do not see TCP RST
+                runCatching { output.flush() }
+                runCatching { client.shutdownOutput() }
             } catch (e: Exception) {
                 Log.d(TAG, "Client handling ended: ${e.message}")
             }
@@ -222,7 +261,7 @@ class RemoteHttpServer(
         }.getOrElse { JSONObject() }
     }
 
-    private fun writeJson(output: OutputStream, status: Int, json: JSONObject) {
+    private fun writeJson(output: OutputStream, status: Int, json: JSONObject, headOnly: Boolean = false) {
         val statusText = when (status) {
             200 -> "OK"
             400 -> "Bad Request"
@@ -230,7 +269,7 @@ class RemoteHttpServer(
             else -> "Error"
         }
         val bytes = json.toString().toByteArray(StandardCharsets.UTF_8)
-        writeResponse(output, status, statusText, "application/json; charset=utf-8", bytes)
+        writeResponse(output, status, statusText, "application/json; charset=utf-8", bytes, headOnly)
     }
 
     private fun writeResponse(
@@ -238,21 +277,22 @@ class RemoteHttpServer(
         status: Int,
         statusText: String,
         contentType: String,
-        body: ByteArray
+        body: ByteArray,
+        headOnly: Boolean = false
     ) {
         val headers = buildString {
             append("HTTP/1.1 $status $statusText\r\n")
             append("Content-Type: $contentType\r\n")
             append("Content-Length: ${body.size}\r\n")
             append("Access-Control-Allow-Origin: *\r\n")
-            append("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n")
+            append("Access-Control-Allow-Methods: GET, POST, HEAD, OPTIONS\r\n")
             append("Access-Control-Allow-Headers: Content-Type\r\n")
-            append("Cache-Control: no-store\r\n")
+            append("Cache-Control: no-store, no-cache\r\n")
             append("Connection: close\r\n")
             append("\r\n")
         }
         output.write(headers.toByteArray(StandardCharsets.ISO_8859_1))
-        if (body.isNotEmpty()) {
+        if (!headOnly && body.isNotEmpty()) {
             output.write(body)
         }
         output.flush()

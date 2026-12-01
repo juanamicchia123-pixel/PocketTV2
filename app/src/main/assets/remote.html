@@ -9,9 +9,9 @@
     :root {
       --bg-1: #0c081c;
       --bg-2: #1b103f;
-      --surface: rgba(255, 255, 255, 0.07);
-      --surface-hover: rgba(255, 255, 255, 0.14);
-      --border: rgba(255, 255, 255, 0.12);
+      --surface: rgba(255, 255, 255, 0.08);
+      --surface-hover: rgba(255, 255, 255, 0.16);
+      --border: rgba(255, 255, 255, 0.14);
       --accent: #8b5cf6;
       --accent-bright: #a78bfa;
       --accent-dark: #5b21b6;
@@ -29,6 +29,7 @@
 
     body {
       margin: 0;
+      min-height: 100vh;
       min-height: 100dvh;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       color: var(--text);
@@ -43,7 +44,7 @@
       max-width: 410px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
     }
 
     .header {
@@ -54,7 +55,6 @@
       border-radius: 18px;
       background: var(--surface);
       border: 1px solid var(--border);
-      backdrop-filter: blur(12px);
     }
 
     .brand {
@@ -90,14 +90,31 @@
       color: var(--muted);
     }
 
+    .header-badges {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+
     .vol-pill {
       font-size: 12px;
       font-weight: 600;
-      padding: 6px 11px;
+      padding: 5px 10px;
       border-radius: 999px;
-      background: rgba(139, 92, 246, 0.2);
+      background: rgba(139, 92, 246, 0.22);
       border: 1px solid rgba(167, 139, 250, 0.35);
       color: var(--accent-bright);
+    }
+
+    .a11y-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.18);
+      color: #86efac;
+      display: none;
     }
 
     .tabs {
@@ -119,7 +136,6 @@
       padding: 10px 6px;
       border-radius: 12px;
       cursor: pointer;
-      transition: all 0.16s ease;
     }
 
     .tab-btn.active {
@@ -131,7 +147,7 @@
     .panel {
       display: none;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
     }
 
     .panel.active {
@@ -144,12 +160,39 @@
       gap: 10px;
     }
 
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--border);
+    }
+
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .mode-btn.active {
+      background: rgba(139, 92, 246, 0.35);
+      color: #fff;
+      border: 1px solid rgba(167, 139, 250, 0.45);
+    }
+
     .btn {
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
       border-radius: 16px;
-      padding: 14px 10px;
+      padding: 13px 10px;
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
@@ -171,18 +214,19 @@
     }
 
     /* Roku-style D-Pad */
-    .dpad-wrap {
+    .dpad-section {
       display: flex;
-      justify-content: center;
-      padding: 4px 0;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
     }
 
     .dpad {
-      width: 224px;
-      height: 224px;
+      width: 220px;
+      height: 220px;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(139, 92, 246, 0.25), rgba(20, 14, 42, 0.92));
-      border: 2px solid rgba(167, 139, 250, 0.35);
+      background: radial-gradient(circle, rgba(139, 92, 246, 0.26), rgba(20, 14, 42, 0.92));
+      border: 2px solid rgba(167, 139, 250, 0.38);
       box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5), inset 0 0 24px rgba(139, 92, 246, 0.18);
       display: grid;
       grid-template-columns: 1fr 1fr 1fr;
@@ -202,7 +246,6 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: background 0.12s ease, transform 0.08s ease;
     }
 
     .dpad-btn:active {
@@ -216,6 +259,42 @@
       font-size: 16px;
       letter-spacing: 0.05em;
       box-shadow: 0 4px 18px rgba(139, 92, 246, 0.55);
+    }
+
+    /* Touchpad / Air Mouse */
+    .touchpad-section {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .touchpad-box {
+      height: 200px;
+      border-radius: 20px;
+      background: radial-gradient(circle at center, rgba(139, 92, 246, 0.2), rgba(15, 10, 34, 0.85));
+      border: 2px dashed rgba(167, 139, 250, 0.42);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+      touch-action: none;
+      color: var(--muted);
+      font-size: 13px;
+      gap: 6px;
+    }
+
+    .touchpad-box strong {
+      color: var(--text);
+      font-size: 15px;
+    }
+
+    .scroll-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
     }
 
     .control-card {
@@ -260,7 +339,6 @@
       align-items: center;
       justify-content: space-between;
       text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
-      transition: transform 0.08s ease, opacity 0.15s ease;
     }
 
     .channel-btn:active {
@@ -295,7 +373,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 54dvh;
+      max-height: 54vh;
       overflow-y: auto;
     }
 
@@ -308,10 +386,6 @@
       background: var(--surface);
       border: 1px solid var(--border);
       cursor: pointer;
-    }
-
-    .app-row:active {
-      background: var(--surface-hover);
     }
 
     .app-row-name {
@@ -352,10 +426,6 @@
       cursor: pointer;
     }
 
-    .btn-primary:active {
-      transform: scale(0.97);
-    }
-
     .a11y-banner {
       display: none;
       padding: 10px 12px;
@@ -372,7 +442,7 @@
       bottom: 18px;
       left: 50%;
       transform: translateX(-50%) translateY(20px);
-      background: rgba(15, 10, 34, 0.95);
+      background: rgba(15, 10, 34, 0.96);
       border: 1px solid rgba(167, 139, 250, 0.45);
       color: #fff;
       padding: 10px 18px;
@@ -403,11 +473,14 @@
         </div>
         <div id="deviceName" class="device-sub">Conectando...</div>
       </div>
-      <div id="volBadge" class="vol-pill">Vol --%</div>
+      <div class="header-badges">
+        <div id="volBadge" class="vol-pill">Vol --%</div>
+        <div id="a11yPill" class="a11y-pill">Accesibilidad ON</div>
+      </div>
     </header>
 
     <div id="a11yBanner" class="a11y-banner">
-      Tip: Para navegar con flechas o botón Atrás <b>dentro</b> de Netflix/Disney+, activa Accesibilidad desde el botón <b>Control Remoto</b> en la TV.
+      Activa <b>Accesib.: Activar</b> en la barra izquierda de PocketTV para mover botones y usar el puntero dentro de Netflix, Disney+ y YouTube.
     </div>
 
     <nav class="tabs">
@@ -424,7 +497,13 @@
         <button class="btn" onclick="sendKey('recents')">▢ Apps</button>
       </div>
 
-      <div class="dpad-wrap">
+      <div class="mode-switch">
+        <button id="modeDpadBtn" class="mode-btn active" onclick="setControlMode('dpad')">Botones (D-Pad)</button>
+        <button id="modeMouseBtn" class="mode-btn" onclick="setControlMode('mouse')">Puntero (Mouse)</button>
+      </div>
+
+      <!-- D-Pad Mode -->
+      <div id="dpadSection" class="dpad-section">
         <div class="dpad">
           <div></div>
           <button class="dpad-btn" aria-label="Arriba" onclick="sendKey('up')">▲</button>
@@ -435,6 +514,23 @@
           <div></div>
           <button class="dpad-btn" aria-label="Abajo" onclick="sendKey('down')">▼</button>
           <div></div>
+        </div>
+        <div class="scroll-row">
+          <button class="btn" onclick="sendKey('scroll_up')">⇪ Subir página</button>
+          <button class="btn" onclick="sendKey('scroll_down')">⇩ Bajar página</button>
+        </div>
+      </div>
+
+      <!-- Touchpad / Air Mouse Mode -->
+      <div id="touchpadSection" class="touchpad-section">
+        <div id="touchpad" class="touchpad-box">
+          <strong>Panel Táctil de TV</strong>
+          <span>Desliza el dedo para mover el puntero en la TV · Toca para hacer clic</span>
+        </div>
+        <div class="nav-row">
+          <button class="btn" onclick="sendKey('scroll_up')">⇪ Subir</button>
+          <button class="btn btn-home" onclick="sendCursorClick()">Clic</button>
+          <button class="btn" onclick="sendKey('scroll_down')">⇩ Bajar</button>
         </div>
       </div>
 
@@ -492,15 +588,25 @@
     let toastTimer = null;
 
     function haptic() {
-      if (navigator.vibrate) navigator.vibrate(18);
+      if (navigator.vibrate) navigator.vibrate(16);
     }
 
     function showToast(msg) {
+      if (!msg) return;
       const el = document.getElementById('toast');
       el.textContent = msg;
       el.classList.add('show');
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function setControlMode(mode) {
+      haptic();
+      const isMouse = mode === 'mouse';
+      document.getElementById('modeDpadBtn').classList.toggle('active', !isMouse);
+      document.getElementById('modeMouseBtn').classList.toggle('active', isMouse);
+      document.getElementById('dpadSection').style.display = isMouse ? 'none' : 'flex';
+      document.getElementById('touchpadSection').style.display = isMouse ? 'flex' : 'none';
     }
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -512,18 +618,19 @@
       });
     });
 
-    async function apiPost(path, payload) {
-      haptic();
+    async function apiPost(path, payload, silent) {
+      if (!silent) haptic();
       try {
         const res = await fetch(path, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
+        document.getElementById('statusDot').classList.remove('offline');
         return await res.json();
       } catch (e) {
         document.getElementById('statusDot').classList.add('offline');
-        showToast('Sin conexión con PocketTV');
+        if (!silent) showToast('Sin conexión con PocketTV');
         return { ok: false };
       }
     }
@@ -538,6 +645,87 @@
         }
       }
     }
+
+    async function sendCursorClick() {
+      const data = await apiPost('/api/cursor', { click: true });
+      if (data && data.message) showToast(data.message);
+    }
+
+    // Touchpad gesture handling (works on both touchscreens and desktop mouse)
+    (function initTouchpad() {
+      const pad = document.getElementById('touchpad');
+      let dragging = false;
+      let moved = false;
+      let lastX = 0;
+      let lastY = 0;
+      let pendingDx = 0;
+      let pendingDy = 0;
+      let flushTimer = null;
+
+      function flushCursor() {
+        flushTimer = null;
+        if (Math.abs(pendingDx) < 0.5 && Math.abs(pendingDy) < 0.5) return;
+        const dx = pendingDx * 2.4;
+        const dy = pendingDy * 2.4;
+        pendingDx = 0;
+        pendingDy = 0;
+        apiPost('/api/cursor', { dx, dy, click: false }, true);
+      }
+
+      function onStart(x, y) {
+        dragging = true;
+        moved = false;
+        lastX = x;
+        lastY = y;
+      }
+
+      function onMove(x, y) {
+        if (!dragging) return;
+        const dx = x - lastX;
+        const dy = y - lastY;
+        lastX = x;
+        lastY = y;
+        if (Math.abs(dx) > 1.5 || Math.abs(dy) > 1.5) moved = true;
+        pendingDx += dx;
+        pendingDy += dy;
+        if (!flushTimer) {
+          flushTimer = setTimeout(flushCursor, 45);
+        }
+      }
+
+      function onEnd() {
+        if (!dragging) return;
+        dragging = false;
+        if (!moved) {
+          sendCursorClick();
+        } else {
+          flushCursor();
+        }
+      }
+
+      pad.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          e.preventDefault();
+          onStart(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: false });
+
+      pad.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1) {
+          e.preventDefault();
+          onMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: false });
+
+      pad.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        onEnd();
+      }, { passive: false });
+
+      pad.addEventListener('mousedown', (e) => onStart(e.clientX, e.clientY));
+      window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', () => onEnd());
+    })();
 
     async function launchApp(pkg, name) {
       showToast('Abriendo ' + name + '...');
@@ -627,6 +815,7 @@
         document.getElementById('deviceName').textContent = data.device || 'PocketTV';
         document.getElementById('volBadge').textContent = data.muted ? 'Mute' : `Vol ${data.volume}%`;
         document.getElementById('a11yBanner').style.display = data.accessibilityEnabled ? 'none' : 'block';
+        document.getElementById('a11yPill').style.display = data.accessibilityEnabled ? 'inline-block' : 'none';
 
         state.streaming = data.streaming || [];
         state.apps = data.apps || [];

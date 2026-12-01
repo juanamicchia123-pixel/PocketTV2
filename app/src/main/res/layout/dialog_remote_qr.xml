@@ -38,6 +38,16 @@
             android:textSize="13sp"
             android:textStyle="bold"
             tools:text="http://192.168.1.45:8080" />
+
+        <TextView
+            android:id="@+id/tvMobileTip"
+            android:layout_width="190dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:text="En celulares escribe http:// al inicio y desactiva datos móviles o VPN."
+            android:textColor="@color/tv_text_muted"
+            android:textSize="10sp" />
     </LinearLayout>
 
     <!-- Right Instructions & Setup Buttons -->

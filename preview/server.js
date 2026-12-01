@@ -150,6 +150,12 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, action: key, volume: state.volume });
   }
 
+  if (req.method === 'POST' && urlPath === '/api/cursor') {
+    const body = await readBody(req);
+    state.lastAction = body.click ? 'Puntero: Clic' : `Puntero: (${Math.round(body.dx || 0)}, ${Math.round(body.dy || 0)})`;
+    return sendJson(res, 200, { ok: true });
+  }
+
   if (req.method === 'POST' && urlPath === '/api/launch') {
     const body = await readBody(req);
     const pkg = String(body.package || '');

@@ -115,17 +115,19 @@ object AppCatalog {
         )
     )
 
-    fun loadStreamingCatalog(context: Context): List<StreamingApp> {
+    fun loadStreamingCatalog(context: Context, loadIcons: Boolean = true): List<StreamingApp> {
         val pm = context.packageManager
         return curatedDefinitions.map { def ->
             var matchedPkg: String? = null
-            var iconDrawable = null as android.graphics.drawable.Drawable?
+            var iconDrawable: android.graphics.drawable.Drawable? = null
 
             for (pkg in def.packages) {
                 val launchIntent = pm.getLaunchIntentForPackage(pkg)
                 if (launchIntent != null) {
                     matchedPkg = pkg
-                    iconDrawable = runCatching { pm.getApplicationIcon(pkg) }.getOrNull()
+                    if (loadIcons) {
+                        iconDrawable = runCatching { pm.getApplicationIcon(pkg) }.getOrNull()
+                    }
                     break
                 }
             }
@@ -146,7 +148,7 @@ object AppCatalog {
         }
     }
 
-    fun loadAllInstalledApps(context: Context): List<StreamingApp> {
+    fun loadAllInstalledApps(context: Context, loadIcons: Boolean = true): List<StreamingApp> {
         val pm = context.packageManager
         val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
             addCategory(Intent.CATEGORY_LAUNCHER)
@@ -170,7 +172,7 @@ object AppCatalog {
             if (pkg == selfPkg || !seen.add(pkg)) continue
 
             val label = info.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty { pkg }
-            val icon = runCatching { info.loadIcon(pm) }.getOrNull()
+            val icon = if (loadIcons) runCatching { info.loadIcon(pm) }.getOrNull() else null
             val palette = fallbackPalettes[kotlin.math.abs(pkg.hashCode()) % fallbackPalettes.size]
 
             result.add(

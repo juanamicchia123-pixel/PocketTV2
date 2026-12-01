@@ -54,6 +54,11 @@ class RemoteDialogFragment : DialogFragment() {
         }
 
         binding.btnEnableAccessibility.setOnClickListener {
+            android.widget.Toast.makeText(
+                requireContext(),
+                "Busca 'PocketTV Control Remoto' y actívalo para mover botones en Netflix/Disney+",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
             runCatching {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
