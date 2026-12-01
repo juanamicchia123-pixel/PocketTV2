@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PocketTV</string>
+    <string name="subtitle_streaming">Canales de Streaming</string>
+    <string name="tab_streaming">Streaming</string>
+    <string name="tab_all_apps">Todas las Apps</string>
+    <string name="btn_remote">Control Remoto</string>
+    <string name="btn_settings">Ajustes</string>
+    <string name="remote_dialog_title">Control Remoto por Wi-Fi</string>
+    <string name="remote_dialog_subtitle">Escanea este código QR desde tu otro celular (conectado al mismo Wi-Fi) para controlar la TV sin instalar nada.</string>
+    <string name="remote_dialog_close">Cerrar</string>
+    <string name="remote_dialog_accessibility_on">Control entre apps: ACTIVO</string>
+    <string name="remote_dialog_accessibility_off">Activar control dentro de Netflix/Disney+</string>
+    <string name="remote_dialog_overlay_btn">Permitir cambio rápido de apps</string>
+    <string name="remote_dialog_home_btn">Establecer como pantalla principal (Roku)</string>
+    <string name="status_installed">Instalada</string>
+    <string name="status_not_installed">Instalar</string>
+    <string name="no_wifi_hint">Conecta el celular al Wi-Fi</string>
+    <string name="accessibility_service_label">PocketTV Control Remoto</string>
+    <string name="accessibility_service_description">Permite que el control remoto Wi-Fi de PocketTV navegue, regrese al inicio (Home/Atrás) y haga gestos dentro de aplicaciones como Netflix, Disney+ y YouTube.</string>
+    <string name="notification_channel_name">Servidor de Control Remoto</string>
+    <string name="notification_title">PocketTV Control Remoto activo</string>
+    <string name="notification_text">Escuchando en %1$s</string>
+</resources>

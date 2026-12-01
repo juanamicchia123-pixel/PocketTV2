@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0e0a1f" />
+  <title>PocketTV · Control Remoto</title>
+  <style>
+    :root {
+      --bg-1: #0c081c;
+      --bg-2: #1b103f;
+      --surface: rgba(255, 255, 255, 0.07);
+      --surface-hover: rgba(255, 255, 255, 0.14);
+      --border: rgba(255, 255, 255, 0.12);
+      --accent: #8b5cf6;
+      --accent-bright: #a78bfa;
+      --accent-dark: #5b21b6;
+      --text: #f8fafc;
+      --muted: #a5a1c2;
+      --online: #22c55e;
+      --warn: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background: radial-gradient(circle at top center, var(--bg-2), var(--bg-1) 70%);
+      display: flex;
+      justify-content: center;
+      padding: 14px 14px 28px;
+    }
+
+    .remote-shell {
+      width: 100%;
+      max-width: 410px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-radius: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand-title {
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: 0.03em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--online);
+      box-shadow: 0 0 10px var(--online);
+    }
+
+    .dot.offline {
+      background: #ef4444;
+      box-shadow: 0 0 10px #ef4444;
+    }
+
+    .device-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .vol-pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: rgba(139, 92, 246, 0.2);
+      border: 1px solid rgba(167, 139, 250, 0.35);
+      color: var(--accent-bright);
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 5px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 6px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(139, 92, 246, 0.4);
+    }
+
+    .panel {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel.active {
+      display: flex;
+    }
+
+    .nav-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 16px;
+      padding: 14px 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.95);
+      background: var(--surface-hover);
+    }
+
+    .btn-home {
+      background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+      border-color: rgba(167, 139, 250, 0.5);
+    }
+
+    /* Roku-style D-Pad */
+    .dpad-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 4px 0;
+    }
+
+    .dpad {
+      width: 224px;
+      height: 224px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(139, 92, 246, 0.25), rgba(20, 14, 42, 0.92));
+      border: 2px solid rgba(167, 139, 250, 0.35);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5), inset 0 0 24px rgba(139, 92, 246, 0.18);
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-rows: 1fr 1fr 1fr;
+      padding: 10px;
+      gap: 6px;
+    }
+
+    .dpad-btn {
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 22px;
+      font-weight: 700;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.12s ease, transform 0.08s ease;
+    }
+
+    .dpad-btn:active {
+      background: rgba(255, 255, 255, 0.18);
+      transform: scale(0.92);
+    }
+
+    .dpad-ok {
+      background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      font-size: 16px;
+      letter-spacing: 0.05em;
+      box-shadow: 0 4px 18px rgba(139, 92, 246, 0.55);
+    }
+
+    .control-card {
+      padding: 12px;
+      border-radius: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .control-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .media-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .quick-channels {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+    }
+
+    .channel-btn {
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 14px;
+      padding: 14px 12px;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+
+    .channel-btn:active {
+      transform: scale(0.96);
+    }
+
+    .channel-status {
+      font-size: 10px;
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.35);
+      font-weight: 600;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.35);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      user-select: text;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent-bright);
+    }
+
+    .app-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 54dvh;
+      overflow-y: auto;
+    }
+
+    .app-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .app-row:active {
+      background: var(--surface-hover);
+    }
+
+    .app-row-name {
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .app-row-pkg {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .cast-box {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 16px;
+      border-radius: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .cast-help {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+      margin: 0;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+      border: none;
+      color: #fff;
+      padding: 14px;
+      border-radius: 14px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .a11y-banner {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(15, 10, 34, 0.95);
+      border: 1px solid rgba(167, 139, 250, 0.45);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 99;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="remote-shell">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-title">
+          <span id="statusDot" class="dot"></span>
+          <span>PocketTV</span>
+        </div>
+        <div id="deviceName" class="device-sub">Conectando...</div>
+      </div>
+      <div id="volBadge" class="vol-pill">Vol --%</div>
+    </header>
+
+    <div id="a11yBanner" class="a11y-banner">
+      Tip: Para navegar con flechas o botón Atrás <b>dentro</b> de Netflix/Disney+, activa Accesibilidad desde el botón <b>Control Remoto</b> en la TV.
+    </div>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="remote">Control</button>
+      <button class="tab-btn" data-tab="apps">Canales</button>
+      <button class="tab-btn" data-tab="cast">Enviar Link</button>
+    </nav>
+
+    <!-- TAB 1: REMOTE -->
+    <section id="tab-remote" class="panel active">
+      <div class="nav-row">
+        <button class="btn" onclick="sendKey('back')">← Atrás</button>
+        <button class="btn btn-home" onclick="sendKey('home')">⌂ Inicio</button>
+        <button class="btn" onclick="sendKey('recents')">▢ Apps</button>
+      </div>
+
+      <div class="dpad-wrap">
+        <div class="dpad">
+          <div></div>
+          <button class="dpad-btn" aria-label="Arriba" onclick="sendKey('up')">▲</button>
+          <div></div>
+          <button class="dpad-btn" aria-label="Izquierda" onclick="sendKey('left')">◀</button>
+          <button class="dpad-btn dpad-ok" aria-label="OK" onclick="sendKey('ok')">OK</button>
+          <button class="dpad-btn" aria-label="Derecha" onclick="sendKey('right')">▶</button>
+          <div></div>
+          <button class="dpad-btn" aria-label="Abajo" onclick="sendKey('down')">▼</button>
+          <div></div>
+        </div>
+      </div>
+
+      <div class="control-card">
+        <div class="control-label">Reproducción y Volumen</div>
+        <div class="media-grid">
+          <button class="btn" onclick="sendKey('prev')">⏮</button>
+          <button class="btn" onclick="sendKey('play_pause')">⏯</button>
+          <button class="btn" onclick="sendKey('next')">⏭</button>
+        </div>
+        <div class="media-grid">
+          <button class="btn" onclick="sendKey('vol_down')">🔉 Vol -</button>
+          <button class="btn" onclick="sendKey('mute')">🔇 Mute</button>
+          <button class="btn" onclick="sendKey('vol_up')">🔊 Vol +</button>
+        </div>
+      </div>
+
+      <div class="control-card">
+        <div class="control-label">Acceso Rápido</div>
+        <div id="quickChannels" class="quick-channels"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CHANNELS & ALL APPS -->
+    <section id="tab-apps" class="panel">
+      <div class="control-card">
+        <div class="control-label">Canales de Streaming</div>
+        <div id="allStreamingChannels" class="quick-channels"></div>
+      </div>
+
+      <div class="control-card">
+        <div class="control-label">Todas las Apps Instaladas</div>
+        <input id="appSearch" class="search-input" type="search" placeholder="Buscar app en el celular TV..." oninput="renderInstalledApps()" />
+        <div id="installedAppList" class="app-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CAST URL -->
+    <section id="tab-cast" class="panel">
+      <div class="cast-box">
+        <div class="control-label">Enviar Video o Enlace a la TV</div>
+        <p class="cast-help">
+          Pega un enlace de YouTube, Twitch, Pluto TV o cualquier sitio web para abrirlo inmediatamente en la pantalla de la TV.
+        </p>
+        <input id="castUrlInput" class="search-input" type="url" placeholder="https://www.youtube.com/watch?v=..." />
+        <button class="btn-primary" onclick="sendCastUrl()">Reproducir en TV</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let state = { streaming: [], apps: [] };
+    let toastTimer = null;
+
+    function haptic() {
+      if (navigator.vibrate) navigator.vibrate(18);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        haptic();
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + target));
+      });
+    });
+
+    async function apiPost(path, payload) {
+      haptic();
+      try {
+        const res = await fetch(path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        return await res.json();
+      } catch (e) {
+        document.getElementById('statusDot').classList.add('offline');
+        showToast('Sin conexión con PocketTV');
+        return { ok: false };
+      }
+    }
+
+    async function sendKey(key) {
+      const data = await apiPost('/api/key', { key });
+      if (data && data.message) {
+        showToast(data.message);
+      } else if (data && data.ok) {
+        if (key === 'vol_up' || key === 'vol_down' || key === 'mute') {
+          setTimeout(refreshStatus, 180);
+        }
+      }
+    }
+
+    async function launchApp(pkg, name) {
+      showToast('Abriendo ' + name + '...');
+      const data = await apiPost('/api/launch', { package: pkg });
+      if (data && data.message && !data.ok) {
+        showToast(data.message);
+      }
+    }
+
+    async function sendCastUrl() {
+      const input = document.getElementById('castUrlInput');
+      const url = input.value.trim();
+      if (!url) {
+        showToast('Pega un enlace primero');
+        return;
+      }
+      const data = await apiPost('/api/cast', { url });
+      if (data && data.ok) {
+        showToast('Enviado a la TV');
+        input.value = '';
+      } else {
+        showToast('No se pudo abrir el enlace');
+      }
+    }
+
+    function createChannelButton(app) {
+      const btn = document.createElement('button');
+      btn.className = 'channel-btn';
+      btn.style.background = `linear-gradient(135deg, ${app.colorStart}, ${app.colorEnd})`;
+      btn.innerHTML = `<span>${escapeHtml(app.name)}</span><span class="channel-status">${app.installed ? 'Abrir' : 'Instalar'}</span>`;
+      btn.onclick = () => launchApp(app.package, app.name);
+      return btn;
+    }
+
+    function renderChannels() {
+      const quick = document.getElementById('quickChannels');
+      const all = document.getElementById('allStreamingChannels');
+      quick.innerHTML = '';
+      all.innerHTML = '';
+
+      state.streaming.slice(0, 6).forEach(app => quick.appendChild(createChannelButton(app)));
+      state.streaming.forEach(app => all.appendChild(createChannelButton(app)));
+    }
+
+    function renderInstalledApps() {
+      const query = (document.getElementById('appSearch').value || '').toLowerCase().trim();
+      const container = document.getElementById('installedAppList');
+      container.innerHTML = '';
+
+      const filtered = state.apps.filter(a =>
+        a.name.toLowerCase().includes(query) || a.package.toLowerCase().includes(query)
+      );
+
+      if (filtered.length === 0) {
+        container.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:8px;">No se encontraron apps.</div>';
+        return;
+      }
+
+      filtered.forEach(app => {
+        const row = document.createElement('div');
+        row.className = 'app-row';
+        row.innerHTML = `
+          <div>
+            <div class="app-row-name">${escapeHtml(app.name)}</div>
+            <div class="app-row-pkg">${escapeHtml(app.package)}</div>
+          </div>
+          <span style="color:var(--accent-bright);font-weight:700;font-size:13px;">Abrir ›</span>
+        `;
+        row.onclick = () => launchApp(app.package, app.name);
+        container.appendChild(row);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    async function refreshStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        if (!data.ok) return;
+
+        document.getElementById('statusDot').classList.remove('offline');
+        document.getElementById('deviceName').textContent = data.device || 'PocketTV';
+        document.getElementById('volBadge').textContent = data.muted ? 'Mute' : `Vol ${data.volume}%`;
+        document.getElementById('a11yBanner').style.display = data.accessibilityEnabled ? 'none' : 'block';
+
+        state.streaming = data.streaming || [];
+        state.apps = data.apps || [];
+        renderChannels();
+        renderInstalledApps();
+      } catch (e) {
+        document.getElementById('statusDot').classList.add('offline');
+      }
+    }
+
+    refreshStatus();
+    setInterval(refreshStatus, 6000);
+  </script>
+</body>
+</html>
